@@ -40,3 +40,37 @@ func TestFiles(t *testing.T) {
 		}
 	}
 }
+
+// Each state has its own colour and white mark, so the two icons cannot be mistaken for each other
+func TestShapes(t *testing.T) {
+	cases := []struct {
+		name string
+		s    shape
+		x, y float64
+		want string
+	}{
+		{"default edge", defaultShape, 0.15, 0.5, "grey"},
+		{"default line", defaultShape, 0.5, 0.31, "white"},
+		{"default gap", defaultShape, 0.5, 0.4, "grey"},
+		{"default corner", defaultShape, 0.07, 0.07, "none"},
+		{"armed edge", armedShape, 0.15, 0.5, "green"},
+		{"armed shaft", armedShape, 0.3, 0.5, "white"},
+		{"armed head", armedShape, 0.6, 0.4, "white"},
+		{"armed above shaft", armedShape, 0.3, 0.4, "green"},
+		{"armed outside", armedShape, 0.05, 0.05, "none"},
+	}
+	names := map[[4]uint8]string{
+		{grey.R, grey.G, grey.B, 255}:    "grey",
+		{green.R, green.G, green.B, 255}: "green",
+		{255, 255, 255, 255}:             "white",
+	}
+	for _, c := range cases {
+		got := "none"
+		if colour, ok := c.s(c.x, c.y); ok {
+			got = names[[4]uint8{colour.R, colour.G, colour.B, colour.A}]
+		}
+		if got != c.want {
+			t.Errorf("%s: %s, want %s", c.name, got, c.want)
+		}
+	}
+}

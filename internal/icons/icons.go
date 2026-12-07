@@ -1,10 +1,12 @@
 // Package icons draws the two icons of the Windows "Next boot" desktop shortcut:
 //
-//	default.ico  blue tile with four panes    next boot follows BootOrder
-//	armed.ico    orange disc, ring and dots   next boot is the shortcut's target, once
+//	default.ico  grey tile with three lines (an ordered list)   next boot follows BootOrder
+//	armed.ico    green disc with a forward arrow                 next boot is the shortcut's entry, once
 //
-// They are drawn rather than embedded: shapes are sampled 4x4 per pixel for anti-aliasing,
-// encoded as PNG, and packed into one ICO per icon (PNG entries, Windows Vista and later).
+// They are deliberately neutral: the shortcut can point at any boot entry, so they show the
+// state, not an operating system. They are drawn rather than embedded: shapes are sampled 4x4
+// per pixel for anti-aliasing, encoded as PNG, and packed into one ICO per icon (PNG entries,
+// Windows Vista and later).
 package icons
 
 import (
@@ -27,14 +29,15 @@ var sizes = []int{16, 24, 32, 48, 256}
 const subsamples = 4
 
 var (
-	blue   = color.RGBA{0, 120, 212, 255}
-	orange = color.RGBA{233, 84, 32, 255}
-	white  = color.RGBA{255, 255, 255, 255}
+	grey  = color.RGBA{107, 114, 128, 255}
+	green = color.RGBA{22, 163, 74, 255}
+	white = color.RGBA{255, 255, 255, 255}
 )
 
 // A shape returns the colour at (x, y) in the unit square, or false for transparent
 type shape func(x, y float64) (color.RGBA, bool)
 
+// A rounded tile with three lines: the next boot follows the boot order
 func defaultShape(x, y float64) (color.RGBA, bool) {
 	m, r := 0.06, 0.16 // outer margin, corner radius
 	if x < m || x > 1-m || y < m || y > 1-m {
@@ -45,32 +48,25 @@ func defaultShape(x, y float64) (color.RGBA, bool) {
 	if (x-cx)*(x-cx)+(y-cy)*(y-cy) > r*r {
 		return color.RGBA{}, false
 	}
-	lo, hi, gap := 0.25, 0.75, 0.035 // pane grid, centred
-	if x >= lo && x <= hi && y >= lo && y <= hi && math.Abs(x-0.5) > gap && math.Abs(y-0.5) > gap {
-		return white, true
-	}
-	return blue, true
-}
-
-func armedShape(x, y float64) (color.RGBA, bool) {
-	d := math.Hypot(x-0.5, y-0.5)
-	if d > 0.46 {
-		return color.RGBA{}, false
-	}
-	for _, degrees := range []float64{90, 210, 330} {
-		a := degrees * math.Pi / 180
-		dd := math.Hypot(x-(0.5+0.27*math.Cos(a)), y-(0.5-0.27*math.Sin(a)))
-		if dd <= 0.085 {
+	for _, line := range []float64{0.31, 0.5, 0.69} {
+		if x >= 0.26 && x <= 0.74 && math.Abs(y-line) <= 0.045 {
 			return white, true
 		}
-		if dd <= 0.125 {
-			return orange, true // halo that cuts the ring around each dot
-		}
 	}
-	if d >= 0.17 && d <= 0.235 {
+	return grey, true
+}
+
+// A disc with a forward arrow: the next boot goes to the shortcut's entry, once
+func armedShape(x, y float64) (color.RGBA, bool) {
+	if math.Hypot(x-0.5, y-0.5) > 0.46 {
+		return color.RGBA{}, false
+	}
+	shaft := x >= 0.25 && x <= 0.55 && math.Abs(y-0.5) <= 0.07
+	head := x >= 0.5 && x <= 0.77 && math.Abs(y-0.5) <= (0.77-x)*0.85
+	if shaft || head {
 		return white, true
 	}
-	return orange, true
+	return green, true
 }
 
 func render(s shape, size int) *image.NRGBA {

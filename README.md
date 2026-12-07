@@ -262,8 +262,8 @@ This adds a **Next boot** shortcut to the desktop. Double-click it and approve t
 
 | Icon | Next boot | Double-click |
 |---|---|---|
-| blue tile | default (`BootOrder`) | sets `BootNext` to the entry |
-| orange disc | the entry, once | clears `BootNext` |
+| grey tile with three lines | default (`BootOrder`) | sets `BootNext` to the entry |
+| green disc with an arrow | the entry, once | clears `BootNext` |
 
 After a change, a Yes/No dialog offers to restart at once (No is the default). Declining, a failed restart or a cancelled restart all leave the selected next boot in place. Any ordinary restart, Windows Update's included, then follows it, and the firmware clears `BootNext` as it boots.
 
