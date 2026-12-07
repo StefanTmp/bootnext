@@ -5,6 +5,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/tensorworks/bootnext/internal/icons"
 )
 
 func TestMarker(t *testing.T) {
@@ -28,10 +30,11 @@ func TestMarker(t *testing.T) {
 }
 
 func TestIconAndShortcutText(t *testing.T) {
-	if got := iconFor(`dir`, true); !strings.HasSuffix(got, "armed.ico,0") {
+	k := Kinds{Default: icons.Linux, Armed: icons.Windows}
+	if got := iconFor(`dir`, true, k); !strings.HasSuffix(got, "armed-windows.ico,0") {
 		t.Errorf("armed icon %q", got)
 	}
-	if got := iconFor(`dir`, false); !strings.HasSuffix(got, "default.ico,0") {
+	if got := iconFor(`dir`, false, k); !strings.HasSuffix(got, "default-linux.ico,0") {
 		t.Errorf("default icon %q", got)
 	}
 	if got := toggleArguments("ubuntu"); got != "ubuntu --toggle --gui" {
@@ -85,5 +88,36 @@ func TestResetLoop(t *testing.T) {
 	resetLoop(func() bool { return false }, func(bool) error { attempts++; return errors.New("busy") }, func() { pauses++ })
 	if attempts != 5 || pauses != 5 {
 		t.Errorf("failing writes: %d attempts, %d pauses", attempts, pauses)
+	}
+}
+
+func TestKinds(t *testing.T) {
+	k := Kinds{Default: icons.Windows, Armed: icons.Linux}
+	if got := formatKinds(k); got != "default=windows\narmed=linux\n" {
+		t.Errorf("formatKinds = %q", got)
+	}
+	if got := parseKinds(formatKinds(k)); got != k {
+		t.Errorf("round trip = %+v", got)
+	}
+	if got := parseKinds("armed=linux\r\ndefault=windows\r\n"); got != k {
+		t.Errorf("CRLF, reordered = %+v", got)
+	}
+	// A missing or damaged file gives the neutral icons, never an error
+	for _, content := range []string{"", "garbage", "default=macos\n"} {
+		if got := parseKinds(content); got != (Kinds{}) {
+			t.Errorf("parseKinds(%q) = %+v", content, got)
+		}
+	}
+}
+
+// After a Windows update moves Windows Boot Manager first, the next change redraws the default as W
+func TestWithDefaultLoader(t *testing.T) {
+	k := Kinds{Default: icons.Linux, Armed: icons.Windows}
+	got := k.withDefaultLoader(`\EFI\Microsoft\Boot\bootmgfw.efi`)
+	if got != (Kinds{Default: icons.Windows, Armed: icons.Windows}) {
+		t.Errorf("got %+v", got)
+	}
+	if k.withDefaultLoader("").Default != icons.Other {
+		t.Error("an unknown default must give the neutral icon")
 	}
 }

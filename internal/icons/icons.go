@@ -1,13 +1,15 @@
-// Package icons draws the two icons of the Windows "Next boot" desktop shortcut. The shape shows
-// the state, and the mark and colour show which kind of system that boot starts:
+// Package icons draws the icons of the Windows "Next boot" desktop shortcut. The shape shows the
+// state, and the mark and colour show which kind of system that boot starts:
 //
-//	default.ico  rounded tile   the next boot follows BootOrder
-//	armed.ico    disc           the next boot goes to the shortcut's entry, once
+//	default-<kind>.ico  rounded tile   the next boot follows BootOrder
+//	armed-<kind>.ico    disc           the next boot goes to the shortcut's entry, once
 //
 //	W on blue          the entry starts Windows Boot Manager
 //	L on orange        the entry starts a Linux loader (shim, GRUB, systemd-boot, a unified kernel image)
 //	lines/arrow        anything else: an ordered list on a grey tile, a forward arrow on a green disc
 //
+// All six combinations are written under their own names, so the shortcut changes icon by pointing
+// at another file: Explorer caches icons by path, and would keep showing a file rewritten in place.
 // Everything is drawn in code, so no font or image files are needed: shapes are sampled 4x4 per
 // pixel for anti-aliasing, encoded as PNG, and packed into one ICO per icon (PNG entries, Windows
 // Vista and later).
@@ -24,12 +26,6 @@ import (
 	"strings"
 )
 
-// The file names of the two icons
-const (
-	Default = "default.ico"
-	Armed   = "armed.ico"
-)
-
 // The kind of system a boot entry starts, as far as its loader path tells
 type Kind int
 
@@ -38,6 +34,35 @@ const (
 	Windows
 	Linux
 )
+
+var kindNames = map[Kind]string{Other: "other", Windows: "windows", Linux: "linux"}
+
+// Returns the kind's name as used in file names: other, windows or linux
+func (k Kind) String() string {
+	if name, ok := kindNames[k]; ok {
+		return name
+	}
+	return kindNames[Other]
+}
+
+// Parses a kind's name; anything unknown is Other
+func ParseKind(name string) Kind {
+	for kind, n := range kindNames {
+		if n == name {
+			return kind
+		}
+	}
+	return Other
+}
+
+// Returns the file name of the icon for a state and a kind, e.g. armed-linux.ico
+func FileName(armed bool, kind Kind) string {
+	state := "default"
+	if armed {
+		state = "armed"
+	}
+	return state + "-" + kind.String() + ".ico"
+}
 
 // Classifies an EFI loader path such as `\EFI\ubuntu\shimx64.efi`
 //
@@ -209,19 +234,21 @@ func ico(s shape) ([]byte, error) {
 	return out.Bytes(), nil
 }
 
-// Returns the two icon files, keyed by file name: the default icon marked for the kind of system
-// BootOrder starts, and the armed icon for the kind the shortcut's entry starts
-func Files(defaultKind, armedKind Kind) (map[string][]byte, error) {
+// Returns every icon file, keyed by file name: both states for each kind
+func Files() (map[string][]byte, error) {
 	files := map[string][]byte{}
-	for name, s := range map[string]shape{
-		Default: shapeFor(defaultKind, tile, lines, grey),
-		Armed:   shapeFor(armedKind, disc, arrow, green),
-	} {
-		data, err := ico(s)
-		if err != nil {
-			return nil, err
+	for kind := range kindNames {
+		for _, armed := range []bool{false, true} {
+			s := shapeFor(kind, tile, lines, grey)
+			if armed {
+				s = shapeFor(kind, disc, arrow, green)
+			}
+			data, err := ico(s)
+			if err != nil {
+				return nil, err
+			}
+			files[FileName(armed, kind)] = data
 		}
-		files[name] = data
 	}
 	return files, nil
 }

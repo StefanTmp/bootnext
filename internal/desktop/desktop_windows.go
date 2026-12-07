@@ -134,9 +134,26 @@ func MarkerArmed() bool {
 	return markerArmed(string(data), time.Now().Add(-time.Duration(ticks)*time.Millisecond))
 }
 
-// Writes the two icons into dir, marked for the kinds of system the default and the armed boot start
-func WriteIcons(dir string, defaultKind, armedKind icons.Kind) error {
-	files, err := icons.Files(defaultKind, armedKind)
+func kindsPath() string {
+	return filepath.Join(markerDir(), "icons.txt")
+}
+
+// Reads the kinds the icons show; a missing file gives the neutral icons
+func readKinds() Kinds {
+	data, _ := os.ReadFile(kindsPath())
+	return parseKinds(string(data))
+}
+
+func writeKinds(k Kinds) error {
+	if err := os.MkdirAll(markerDir(), 0755); err != nil {
+		return err
+	}
+	return os.WriteFile(kindsPath(), []byte(formatKinds(k)), 0644)
+}
+
+// Writes every icon into dir
+func WriteIcons(dir string) error {
+	files, err := icons.Files()
 	if err != nil {
 		return err
 	}
@@ -199,16 +216,20 @@ func CreateShortcuts(executable, pattern, target string, armed bool, targetLoade
 		return err
 	}
 	dir := filepath.Dir(executable)
-	if err := WriteIcons(dir, icons.KindOf(defaultLoader), icons.KindOf(targetLoader)); err != nil {
+	if err := WriteIcons(dir); err != nil {
+		return err
+	}
+	kinds := Kinds{Default: icons.KindOf(defaultLoader), Armed: icons.KindOf(targetLoader)}
+	if err := writeKinds(kinds); err != nil {
 		return err
 	}
 	if err := SetMarker(armed); err != nil {
 		return err
 	}
-	if err := WriteShortcut(lnk, executable, toggleArguments(pattern), iconFor(dir, armed), toggleDescription(target)); err != nil {
+	if err := WriteShortcut(lnk, executable, toggleArguments(pattern), iconFor(dir, armed, kinds), toggleDescription(target)); err != nil {
 		return err
 	}
-	return WriteShortcut(logon, executable, "--logon", iconFor(dir, false), "Resets the Next boot desktop shortcut after a restart (bootnext)")
+	return WriteShortcut(logon, executable, "--logon", iconFor(dir, false, kinds), "Resets the Next boot desktop shortcut after a restart (bootnext)")
 }
 
 // Points the desktop shortcut's icon at the given state; does nothing when there is no shortcut
@@ -225,22 +246,26 @@ func UpdateShortcut(armed bool) error {
 		return err
 	}
 	err = runShortcutScript("$s.IconLocation = $env:BOOTNEXT_ICON",
-		map[string]string{"LNK": lnk, "ICON": iconFor(filepath.Dir(executable), armed)})
+		map[string]string{"LNK": lnk, "ICON": iconFor(filepath.Dir(executable), armed, readKinds())})
 	if err == nil {
 		notifyChanged(lnk)
 	}
 	return err
 }
 
-// Records a change of the next boot: the marker first, then the icon. Without the optional
+// Records a change of the next boot: the kind the BootOrder default starts (Windows updates may
+// have reordered BootOrder since the last change), the marker, then the icon. Without the optional
 // shortcut it does nothing, so plain use of bootnext leaves no files behind.
-func Record(armed bool) error {
+func Record(armed bool, defaultLoader string) error {
 	lnk, err := ShortcutPath()
 	if err != nil {
 		return err
 	}
 	if _, err := os.Stat(lnk); err != nil {
 		return nil
+	}
+	if err := writeKinds(readKinds().withDefaultLoader(defaultLoader)); err != nil {
+		return err
 	}
 	if err := SetMarker(armed); err != nil {
 		return err

@@ -62,8 +62,9 @@ type System interface {
 	ReadRequest() (*request.Request, error)
 	RemoveRequest() error
 
-	// Records a change of the next boot outside firmware (the Windows desktop shortcut and its marker)
-	RecordChange(armed bool) error
+	// Records a change of the next boot outside firmware (the Windows desktop shortcut and its
+	// marker), with the loader of the BootOrder default, which picks the default icon's letter
+	RecordChange(armed bool, defaultLoader string) error
 
 	// Asks the user whether to restart now (GUI mode)
 	AskRestart(next string) bool
@@ -218,9 +219,9 @@ func Run(opts Options, sys System, out io.Writer) error {
 	case opts.Toggle:
 		return toggle(sys, out, state, entry, opts)
 	case opts.NoReboot:
-		return arm(sys, out, entry, opts.DryRun)
+		return arm(sys, out, state, entry, opts.DryRun)
 	default:
-		return restart(sys, out, entry, opts)
+		return restart(sys, out, state, entry, opts)
 	}
 }
 
@@ -251,6 +252,16 @@ func describe(state uefi.State, id string) string {
 		return entry.Description
 	}
 	return id
+}
+
+// Returns the loader path of the BootOrder default, or "" when it is unknown
+func defaultLoader(state uefi.State) string {
+	if len(state.Order) > 0 {
+		if first, ok := state.Entry(state.Order[0]); ok {
+			return first.Path
+		}
+	}
+	return ""
 }
 
 // Names what the next boot starts when BootNext is unset
@@ -313,7 +324,7 @@ func cancel(sys System, out io.Writer, state uefi.State) error {
 	} else {
 		fmt.Fprintln(out, "BootNext was not set")
 	}
-	if err := sys.RecordChange(false); err != nil {
+	if err := sys.RecordChange(false, defaultLoader(state)); err != nil {
 		return err
 	}
 	fmt.Fprintf(out, "Next boot: %s\n", defaultTarget(state))
@@ -343,14 +354,19 @@ func installSystem(sys System, out io.Writer, state uefi.State, opts Options) er
 			return err
 		}
 		shortcut = &install.Shortcut{
-			Pattern:      opts.Pattern,
-			Target:       entry.Description,
-			Armed:        state.Next == entry.ID,
-			TargetLoader: entry.Path,
+			Pattern:       opts.Pattern,
+			Target:        entry.Description,
+			Armed:         state.Next == entry.ID,
+			TargetLoader:  entry.Path,
+			DefaultLoader: defaultLoader(state),
 		}
-		if len(state.Order) > 0 {
-			if first, ok := state.Entry(state.Order[0]); ok {
-				shortcut.DefaultLoader = first.Path
+		if len(state.Order) > 0 && state.Order[0] == entry.ID {
+			fmt.Fprintf(out, "Warning: \"%s\" is already first in BootOrder, so the shortcut would arm the entry that boots anyway.\n", entry.Description)
+			for _, id := range state.Order[1:] {
+				if other, ok := state.Entry(id); ok && other.ID != entry.ID {
+					fmt.Fprintf(out, "A shortcut for the other system is probably what you want, e.g. one whose pattern matches \"%s\".\n", other.Description)
+					break
+				}
 			}
 		}
 	}
@@ -362,7 +378,7 @@ func installSystem(sys System, out io.Writer, state uefi.State, opts Options) er
 }
 
 // Sets BootNext and keeps it, without restarting
-func arm(sys System, out io.Writer, entry uefi.BootEntry, dryRun bool) error {
+func arm(sys System, out io.Writer, state uefi.State, entry uefi.BootEntry, dryRun bool) error {
 	if dryRun {
 		fmt.Fprintf(out, "Dry run: would set BootNext to %s (%s) without rebooting\n", entry.ID, entry.Description)
 		return nil
@@ -371,7 +387,7 @@ func arm(sys System, out io.Writer, entry uefi.BootEntry, dryRun bool) error {
 	if err := sys.SetBootNext(entry); err != nil {
 		return fmt.Errorf("failed to set BootNext variable value: %v", err)
 	}
-	if err := sys.RecordChange(true); err != nil {
+	if err := sys.RecordChange(true, defaultLoader(state)); err != nil {
 		return err
 	}
 	fmt.Fprintf(out, "Next boot: %s, once\n", entry.Description)
@@ -411,7 +427,7 @@ func toggle(sys System, out io.Writer, state uefi.State, entry uefi.BootEntry, o
 	if (after.Next == entry.ID) != armed {
 		return fmt.Errorf("the firmware did not take the change; BootNext is \"%s\"", after.Next)
 	}
-	if err := sys.RecordChange(armed); err != nil {
+	if err := sys.RecordChange(armed, defaultLoader(after)); err != nil {
 		return err
 	}
 	if armed {
@@ -430,7 +446,7 @@ func toggle(sys System, out io.Writer, state uefi.State, entry uefi.BootEntry, o
 }
 
 // Restarts into the entry: through the shutdown hook when it is active, else by setting BootNext now
-func restart(sys System, out io.Writer, entry uefi.BootEntry, opts Options) error {
+func restart(sys System, out io.Writer, state uefi.State, entry uefi.BootEntry, opts Options) error {
 	deferred := sys.HookActive()
 	if opts.DryRun {
 		how := "set BootNext to " + entry.ID
@@ -464,7 +480,7 @@ func restart(sys System, out io.Writer, entry uefi.BootEntry, opts Options) erro
 	if err := sys.SetBootNext(entry); err != nil {
 		return fmt.Errorf("failed to set BootNext variable value: %v", err)
 	}
-	if err := sys.RecordChange(true); err != nil {
+	if err := sys.RecordChange(true, defaultLoader(state)); err != nil {
 		return err
 	}
 	if sys.GOOS() == "linux" {

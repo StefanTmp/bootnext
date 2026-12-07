@@ -14,7 +14,9 @@ func (system) ReadRequest() (*request.Request, error) { return nil, nil }
 func (system) RemoveRequest() error                   { return nil }
 
 // Records the change in the desktop shortcut and its marker, when the shortcut is installed
-func (system) RecordChange(armed bool) error { return desktop.Record(armed) }
+func (system) RecordChange(armed bool, defaultLoader string) error {
+	return desktop.Record(armed, defaultLoader)
+}
 
 func (system) AskRestart(next string) bool { return desktop.AskRestart(next) }
 

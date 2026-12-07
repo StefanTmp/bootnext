@@ -9,13 +9,25 @@ import (
 )
 
 func TestFiles(t *testing.T) {
-	for _, kinds := range [][2]Kind{{Windows, Linux}, {Other, Other}, {Linux, Windows}} {
-		files, err := Files(kinds[0], kinds[1])
-		if err != nil {
-			t.Fatal(err)
+	files, err := Files()
+	if err != nil {
+		t.Fatal(err)
+	}
+	names := []string{}
+	for _, kind := range []Kind{Other, Windows, Linux} {
+		for _, armed := range []bool{false, true} {
+			names = append(names, FileName(armed, kind))
 		}
-		for _, name := range []string{Default, Armed} {
-			data := files[name]
+	}
+	if len(files) != 6 {
+		t.Fatalf("%d files, want 6", len(files))
+	}
+	{
+		for _, name := range names {
+			data, ok := files[name]
+			if !ok {
+				t.Fatalf("missing %s", name)
+			}
 			var header [3]uint16
 			binary.Read(bytes.NewReader(data), binary.LittleEndian, &header)
 			if header != [3]uint16{0, 1, uint16(len(sizes))} {
@@ -103,5 +115,19 @@ func TestShapes(t *testing.T) {
 		if got := name(c.s(c.x, c.y)); got != c.want {
 			t.Errorf("%s: %s, want %s", c.name, got, c.want)
 		}
+	}
+}
+
+func TestNames(t *testing.T) {
+	if FileName(false, Windows) != "default-windows.ico" || FileName(true, Linux) != "armed-linux.ico" || FileName(true, Other) != "armed-other.ico" {
+		t.Error("FileName")
+	}
+	for _, kind := range []Kind{Other, Windows, Linux} {
+		if ParseKind(kind.String()) != kind {
+			t.Errorf("round trip of %v", kind)
+		}
+	}
+	if ParseKind("macos") != Other || Kind(42).String() != "other" {
+		t.Error("unknown kinds must be Other")
 	}
 }

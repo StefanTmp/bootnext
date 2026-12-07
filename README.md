@@ -265,7 +265,18 @@ This adds a **Next boot** shortcut to the desktop. Double-click it and approve t
 | rounded tile | default (`BootOrder`) | sets `BootNext` to the entry |
 | disc | the entry, once | clears `BootNext` |
 
-The letter and colour show what that boot starts, judged from the entry's EFI loader: **W** on blue for Windows Boot Manager, and **L** on orange for a Linux loader (shim, GRUB, systemd-boot or a unified kernel image). Any other entry, such as a USB device, gets three lines on a grey tile or an arrow on a green disc. On a machine where Windows is the default, the shortcut normally shows a blue **W** tile and, once armed for Ubuntu, an orange **L** disc. The letters are chosen when the shortcut is created, so run `--install --shortcut` again after changing the default OS in the firmware.
+The letter and colour show what that boot starts, judged from the entry's EFI loader: **W** on blue for Windows Boot Manager, and **L** on orange for a Linux loader (shim, GRUB, systemd-boot or a unified kernel image). Any other entry, such as a USB device, gets three lines on a grey tile or an arrow on a green disc. On a machine where Windows is the default, the shortcut normally shows a blue **W** tile and, once armed for Ubuntu, an orange **L** disc.
+
+The disc's letter is fixed when the shortcut is created. The tile's letter follows `BootOrder`: every change made through bootnext reads the firmware again and points the shortcut at the matching icon. Each combination is its own file in the install folder, so Explorer redraws the shortcut rather than showing a cached icon. If something else reorders `BootOrder` (some Windows updates put Windows Boot Manager first again), the tile catches up at the next click.
+
+If Linux is the default, a shortcut for Ubuntu would arm the entry that boots anyway; `--install --shortcut` warns about that. Use the other system instead:
+
+```powershell
+# On a Linux-primary machine: an orange L tile normally, a blue W disc when armed for Windows once more
+bootnext windows --install --shortcut
+```
+
+That is handy before a Windows update that needs several restarts, which would otherwise continue in Linux and finish the next time Windows starts.
 
 After a change, a Yes/No dialog offers to restart at once (No is the default). Declining, a failed restart or a cancelled restart all leave the selected next boot in place. Any ordinary restart, Windows Update's included, then follows it, and the firmware clears `BootNext` as it boots.
 

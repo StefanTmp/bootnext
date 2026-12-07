@@ -12,7 +12,7 @@ func (system) ReadRequest() (*request.Request, error) { return request.Read(requ
 func (system) RemoveRequest() error                   { return request.Remove(request.Dir) }
 
 // Nothing outside firmware records the next boot under Linux
-func (system) RecordChange(armed bool) error { return nil }
+func (system) RecordChange(armed bool, defaultLoader string) error { return nil }
 
 // There is no GUI mode under Linux (Validate rejects --gui)
 func (system) AskRestart(next string) bool { return false }

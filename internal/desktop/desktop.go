@@ -41,13 +41,45 @@ func markerArmed(content string, boot time.Time) bool {
 	return !armed.Before(boot)
 }
 
-// Returns the IconLocation of the icon for a state, in the folder holding the icons
-func iconFor(dir string, armed bool) string {
-	name := icons.Default
-	if armed {
-		name = icons.Armed
+// The kinds of system the shortcut's two states start, which pick the icons' letters. The
+// armed kind is fixed when the shortcut is created; the default kind follows BootOrder, which
+// Windows updates may reorder, so every change made through bootnext records it again.
+type Kinds struct {
+	Default icons.Kind
+	Armed   icons.Kind
+}
+
+// Returns the kinds with the default taken from the loader the BootOrder default starts now
+func (k Kinds) withDefaultLoader(loader string) Kinds {
+	k.Default = icons.KindOf(loader)
+	return k
+}
+
+// Returns the content of the file that records the kinds
+func formatKinds(k Kinds) string {
+	return "default=" + k.Default.String() + "\narmed=" + k.Armed.String() + "\n"
+}
+
+// Parses the file that records the kinds; anything missing or unknown is Other
+func parseKinds(content string) Kinds {
+	k := Kinds{}
+	for _, line := range strings.Split(strings.ReplaceAll(content, "\r\n", "\n"), "\n") {
+		if strings.HasPrefix(line, "default=") {
+			k.Default = icons.ParseKind(strings.TrimPrefix(line, "default="))
+		} else if strings.HasPrefix(line, "armed=") {
+			k.Armed = icons.ParseKind(strings.TrimPrefix(line, "armed="))
+		}
 	}
-	return filepath.Join(dir, name) + ",0"
+	return k
+}
+
+// Returns the IconLocation of the icon for a state, in the folder holding the icons
+func iconFor(dir string, armed bool, k Kinds) string {
+	kind := k.Default
+	if armed {
+		kind = k.Armed
+	}
+	return filepath.Join(dir, icons.FileName(armed, kind)) + ",0"
 }
 
 // Returns the arguments of the desktop shortcut that toggles to the pattern

@@ -39,6 +39,7 @@ type fake struct {
 	rebootErr error
 	reboots   []bool
 	recorded  []bool
+	loaders   []string
 	answer    bool
 	asked     []string
 
@@ -113,8 +114,9 @@ func (f *fake) RemoveRequest() error {
 	f.req = nil
 	return nil
 }
-func (f *fake) RecordChange(armed bool) error {
+func (f *fake) RecordChange(armed bool, defaultLoader string) error {
 	f.recorded = append(f.recorded, armed)
+	f.loaders = append(f.loaders, defaultLoader)
 	return f.recordErr
 }
 func (f *fake) AskRestart(next string) bool { f.asked = append(f.asked, next); return f.answer }
@@ -728,5 +730,120 @@ func TestRemoveRequestErrors(t *testing.T) {
 	out, _ := run(t, f, Options{Hook: true})
 	if !strings.Contains(out, "could not remove the request") || f.state.Next != "0003" {
 		t.Errorf("hook with a stuck request: %q, BootNext %q", out, f.state.Next)
+	}
+}
+
+const (
+	windowsLoader = `\EFI\Microsoft\Boot\bootmgfw.efi`
+	ubuntuLoader  = `\EFI\ubuntu\shimx64.efi`
+)
+
+// Every recorded change carries the loader of the BootOrder default, so the shortcut's default icon
+// follows BootOrder even when Windows reorders it between changes
+func TestRecordedDefaultLoader(t *testing.T) {
+	for name, opts := range map[string]Options{
+		"cancel":    {Cancel: true},
+		"no-reboot": {Pattern: "usb", NoReboot: true},
+		"restart":   {Pattern: "usb"},
+		"toggle":    {Pattern: "usb", Toggle: true},
+	} {
+		f := newFake()
+		f.goos = "windows"
+		if _, err := run(t, f, opts); err != nil {
+			t.Fatalf("%s: %v", name, err)
+		}
+		if len(f.loaders) != 1 || f.loaders[0] != windowsLoader {
+			t.Errorf("%s: recorded default loaders %q", name, f.loaders)
+		}
+	}
+
+	// Linux primary
+	f := newFake()
+	f.goos = "windows"
+	f.state.Order = []string{"0000", "0003"}
+	run(t, f, Options{Pattern: "windows", Toggle: true})
+	if f.loaders[0] != ubuntuLoader {
+		t.Errorf("Linux primary: recorded %q", f.loaders)
+	}
+
+	// No BootOrder, or a BootOrder entry that is not listed: unknown
+	for _, order := range [][]string{nil, {"FFFF"}} {
+		f = newFake()
+		f.state.Order = order
+		run(t, f, Options{Cancel: true})
+		if f.loaders[0] != "" {
+			t.Errorf("order %v: recorded %q", order, f.loaders)
+		}
+	}
+}
+
+// The toggle records the default as the firmware reports it after the change
+func TestToggleRecordsDefaultAfterChange(t *testing.T) {
+	f := newFake()
+	f.goos = "windows"
+	g := &reorderOnSecondRead{fake: f}
+	var out bytes.Buffer
+	if err := Run(Options{Pattern: "ubuntu", Toggle: true}, g, &out); err != nil {
+		t.Fatal(err)
+	}
+	if len(f.loaders) != 1 || f.loaders[0] != ubuntuLoader {
+		t.Errorf("recorded %q, want the reordered default", f.loaders)
+	}
+}
+
+// Moves Ubuntu first in BootOrder before the second ReadState, the read-back after a toggle
+type reorderOnSecondRead struct {
+	*fake
+	reads int
+}
+
+func (r *reorderOnSecondRead) ReadState() (uefi.State, error) {
+	r.reads++
+	if r.reads == 2 {
+		r.fake.state.Order = []string{"0000", "0003"}
+	}
+	return r.fake.ReadState()
+}
+
+// A shortcut for the entry BootOrder already starts would arm nothing new
+func TestInstallWarnsWhenTargetIsDefault(t *testing.T) {
+	f := newFake()
+	f.goos = "windows"
+	f.state.Order = []string{"0000", "0003"} // Linux primary
+	out, err := run(t, f, Options{Install: true, Shortcut: true, Pattern: "ubuntu"})
+	if err != nil || len(f.installed) != 1 {
+		t.Fatalf("the warning must not stop the install: %v", err)
+	}
+	for _, want := range []string{`Warning: "Ubuntu" is already first in BootOrder`, `matches "Windows Boot Manager"`} {
+		if !strings.Contains(out, want) {
+			t.Errorf("output lacks %q:\n%s", want, out)
+		}
+	}
+	if s := f.installed[0]; s.DefaultLoader != ubuntuLoader || s.TargetLoader != ubuntuLoader {
+		t.Errorf("shortcut %+v", s)
+	}
+
+	// Only the target in BootOrder: warn, but there is nothing to suggest
+	f = newFake()
+	f.goos = "windows"
+	f.state.Order = []string{"0000", "0000"}
+	out, _ = run(t, f, Options{Install: true, Shortcut: true, Pattern: "ubuntu"})
+	if !strings.Contains(out, "Warning:") || strings.Contains(out, "probably what you want") {
+		t.Errorf("no other entry:\n%s", out)
+	}
+
+	// The usual case, a shortcut for the other system: no warning
+	f = newFake()
+	f.goos = "windows"
+	out, _ = run(t, f, Options{Install: true, Shortcut: true, Pattern: "ubuntu"})
+	if strings.Contains(out, "Warning") {
+		t.Errorf("warned for a non-default target:\n%s", out)
+	}
+	f = newFake()
+	f.goos = "windows"
+	f.state.Order = []string{"0000", "0003"}
+	out, _ = run(t, f, Options{Install: true, Shortcut: true, Pattern: "windows"})
+	if strings.Contains(out, "Warning") {
+		t.Errorf("warned for Windows on a Linux-primary machine:\n%s", out)
 	}
 }
