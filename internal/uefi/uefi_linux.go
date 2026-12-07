@@ -3,8 +3,6 @@ package uefi
 import (
 	"errors"
 	"os"
-	"regexp"
-	"strings"
 
 	"github.com/tensorworks/bootnext/internal/process"
 )
@@ -29,38 +27,35 @@ func RequiredTools() []string {
 	return []string{"efibootmgr"}
 }
 
+// Reads the boot entries, BootCurrent, BootNext and BootOrder
+func ReadState() (State, error) {
+
+	// `-v` makes efibootmgr releases older than 18 print the device path, which holds the loader path
+	output, err := process.CaptureOutput([]string{"efibootmgr", "-v"})
+	if err != nil {
+		return State{}, err
+	}
+	return parseEfibootmgr(output), nil
+}
+
 // Lists the UEFI boot entries for the host machine
 func ListBootEntries() ([]BootEntry, error) {
-
-	// Run `efibootmgr` with no flags to print the list of boot entries
-	output, err := process.CaptureOutput([]string{"efibootmgr"})
-	if err != nil {
-		return nil, err
-	}
-
-	// Compile our regular expression for parsing the output
-	regex, err := regexp.Compile(`Boot([0-9]+)\*?\s+(.+)`)
-	if err != nil {
-		return nil, err
-	}
-
-	// Parse the list of entries
-	entries := []BootEntry{}
-	lines := strings.Split(output, "\n")
-	for _, line := range lines {
-		if groups := regex.FindStringSubmatch(line); groups != nil {
-			entries = append(entries, BootEntry{
-				ID:          groups[1],
-				Description: groups[2],
-			})
-		}
-	}
-
-	return entries, nil
+	state, err := ReadState()
+	return state.Entries, err
 }
 
 // Sets the value of the BootNext UEFI NVRAM variable
 func SetBootNext(entry BootEntry) error {
-	_, err := process.CaptureOutput([]string{"efibootmgr", "--bootnext", entry.ID})
+	_, err := process.CaptureOutput([]string{"efibootmgr", "--quiet", "--bootnext", entry.ID})
+	return err
+}
+
+// Deletes the BootNext UEFI NVRAM variable, if it is set
+func ClearBootNext() error {
+	state, err := ReadState()
+	if err != nil || state.Next == "" {
+		return err
+	}
+	_, err = process.CaptureOutput([]string{"efibootmgr", "--quiet", "--delete-bootnext"})
 	return err
 }

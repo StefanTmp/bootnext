@@ -1,7 +1,6 @@
 package uefi
 
 import (
-	"regexp"
 	"strings"
 
 	"github.com/tensorworks/bootnext/internal/process"
@@ -29,64 +28,33 @@ func RequiredTools() []string {
 	return []string{"bcdedit"}
 }
 
-// Lists the UEFI boot entries for the host machine
-func ListBootEntries() ([]BootEntry, error) {
-
-	// Run `bcdedit` to print the list of boot entries
+// Reads the boot entries, BootNext and BootOrder (bcdedit does not report BootCurrent)
+func ReadState() (State, error) {
 	output, err := process.CaptureOutput([]string{"bcdedit", "/enum", "firmware"})
 	if err != nil {
-		return nil, err
+		return State{}, err
 	}
+	return parseBcdedit(output), nil
+}
 
-	// Compile our regular expressions for parsing the output
-	separatorRegex, err := regexp.Compile(`^-+$`)
-	if err != nil {
-		return nil, err
-	}
-	identifierRegex, err := regexp.Compile(`identifier +(.+)`)
-	if err != nil {
-		return nil, err
-	}
-	descriptionRegex, err := regexp.Compile(`description +(.+)`)
-	if err != nil {
-		return nil, err
-	}
-
-	// Examine each line of the output and parse the boot entries
-	entries := []BootEntry{}
-	lines := strings.Split(strings.ReplaceAll(output, "\r\n", "\n"), "\n")
-	for _, line := range lines {
-
-		// Determine whether the line is a separator that marks the start of a new boot entry
-		if separatorRegex.FindStringIndex(line) != nil {
-			entries = append(entries, BootEntry{})
-
-		} else if len(entries) > 0 {
-
-			// Determine whether the line provides the GUID or the description for the boot entry
-			if match := identifierRegex.FindStringSubmatch(line); match != nil {
-				entries[len(entries)-1].ID = match[1]
-
-			} else if match := descriptionRegex.FindStringSubmatch(line); match != nil {
-				entries[len(entries)-1].Description = match[1]
-
-			}
-		}
-	}
-
-	// Filter out any malformed boot entries
-	filtered := []BootEntry{}
-	for _, entry := range entries {
-		if entry.ID != "" && entry.Description != "" {
-			filtered = append(filtered, entry)
-		}
-	}
-
-	return filtered, nil
+// Lists the UEFI boot entries for the host machine
+func ListBootEntries() ([]BootEntry, error) {
+	state, err := ReadState()
+	return state.Entries, err
 }
 
 // Sets the value of the BootNext UEFI NVRAM variable
 func SetBootNext(entry BootEntry) error {
 	_, err := process.CaptureOutput([]string{"bcdedit", "/set", "{fwbootmgr}", "bootsequence", entry.ID})
+	return err
+}
+
+// Deletes the BootNext UEFI NVRAM variable, if it is set
+func ClearBootNext() error {
+	state, err := ReadState()
+	if err != nil || state.Next == "" {
+		return err
+	}
+	_, err = process.CaptureOutput([]string{"bcdedit", "/deletevalue", "{fwbootmgr}", "bootsequence"})
 	return err
 }
