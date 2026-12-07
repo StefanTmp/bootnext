@@ -30,6 +30,11 @@ bootnext USB
     - [Performing a dry run](#performing-a-dry-run)
     - [Automatic privilege elevation](#automatic-privilege-elevation)
     - [Setting the `BootNext` variable without rebooting](#setting-the-bootnext-variable-without-rebooting)
+    - [Checking and cancelling the next boot](#checking-and-cancelling-the-next-boot)
+    - [Toggling the next boot](#toggling-the-next-boot)
+    - [Installing system-wide with `--install`](#installing-system-wide-with---install)
+    - [Linux: setting `BootNext` only once a restart goes through](#linux-setting-bootnext-only-once-a-restart-goes-through)
+    - [Windows: the optional Next boot desktop shortcut](#windows-the-optional-next-boot-desktop-shortcut)
 - [Troubleshooting](#troubleshooting)
     - [Booting into Linux just loads its bootloader (e.g. GRUB) and boots the default menu entry](#booting-into-linux-just-loads-its-bootloader-eg-grub-and-boots-the-default-menu-entry)
     - [Determining whether an operating system is running under UEFI mode or legacy BIOS mode](#determining-whether-an-operating-system-is-running-under-uefi-mode-or-legacy-bios-mode)
@@ -132,6 +137,11 @@ When booting into a target OS, `bootnext` requires a single argument to specify 
 
 Each UEFI boot entry will be checked against the supplied pattern, and the first entry that matches will be selected as the target. **Note that only a subset of the boot entry's human-readable description needs to match the regular expression pattern, rather than the entire string.**
 
+Two refinements apply on top of that rule, and neither changes which entry the examples below select:
+
+- If no entry's description matches, the pattern is matched against each entry's EFI loader path instead (e.g. `bootnext '\\EFI\\ubuntu\\'` selects the entry that starts `\EFI\ubuntu\shimx64.efi`). `bootnext --list` shows the loader paths.
+- If the selected entry has duplicates with the same description and loader path, as some firmware creates for Windows, the duplicate that comes earliest in `BootOrder` is used.
+
 Consider this example list of boot entries:
 
 ```bash
@@ -202,6 +212,66 @@ bootnext usb --no-reboot
 The NVRAM variable will be set to the desired value, and will take effect the next time the machine is restarted.
 
 
+### Checking and cancelling the next boot
+
+`bootnext --list` prints, after the boot entries, the `BootOrder`, whether `BootNext` is set and to what, and under Linux the state of the shutdown hook and any pending request (see below). The entry the system booted from is marked `(current)` and the `BootNext` entry `(next)`.
+
+`BootNext` has no expiry: once set, it steers the next restart of any kind, however much later it comes. To undo it:
+
+```bash
+# Clears BootNext (and any pending request), so the next boot follows BootOrder again
+bootnext --cancel
+```
+
+### Toggling the next boot
+
+`--toggle` switches the next boot between the matching entry (once) and the default, without rebooting. It sets `BootNext` when it does not already point at the entry, and clears it when it does, then reads the firmware back to confirm the change:
+
+```bash
+# First run: the next boot is Ubuntu, once. Second run: the next boot follows BootOrder again
+bootnext ubuntu --toggle
+```
+
+### Installing system-wide with `--install`
+
+`bootnext --install` copies the running executable to a system location. `bootnext --uninstall` clears `BootNext` and removes everything `--install` added.
+
+- Under Linux it installs `/usr/local/bin/bootnext` and the `bootnext-hook.service` systemd unit described in the next section.
+- Under Windows it installs `C:\Program Files\bootnext\bootnext.exe` and adds that folder to the system `PATH`. The desktop shortcut is optional and is added only with `--shortcut`, described below.
+
+Run `--install` again after updating the binary.
+
+### Linux: setting `BootNext` only once a restart goes through
+
+Without the shutdown hook, `bootnext <pattern>` sets `BootNext` and then reboots, as described above. If that restart is cancelled (for example, an application blocks it), `BootNext` remains set and a restart days later lands in the wrong OS. With the hook installed (`sudo bootnext --install`), `bootnext <pattern>` never sets `BootNext` itself:
+
+1. It checks that an entry matches, records a request (the pattern and the current uptime) in `/run/bootnext/request`, which is in tmpfs and so emptied at every boot, and starts `systemctl reboot`. If the restart command fails, it deletes the request.
+2. `bootnext-hook.service` is stopped late in shutdown, after the user session has ended. Its stop runs `bootnext --hook`, which looks the pattern up again, sets `BootNext` and deletes the request. A cancelled restart never reaches the hook.
+3. The hook honours a request only while it is at most 10 minutes old, so a request left behind by a restart that did not go through is dropped by the next ordinary shutdown instead of steering it.
+
+The hook makes one firmware write and waits on nothing; its stop timeout is 10 seconds, so it cannot hold up a shutdown. Its log is `journalctl -u bootnext-hook`. `--no-reboot` and `--toggle` still set `BootNext` at once, since there is no restart to wait for. `--force` reboots even if applications hold inhibitor locks.
+
+### Windows: the optional Next boot desktop shortcut
+
+```powershell
+# From an elevated prompt: installs bootnext and adds the shortcut that toggles Ubuntu
+bootnext ubuntu --install --shortcut
+```
+
+This adds a **Next boot** shortcut to the desktop. Double-click it and approve the UAC prompt to switch the next boot between the matching entry and the default. Its icon shows which one is set:
+
+| Icon | Next boot | Double-click |
+|---|---|---|
+| blue tile | default (`BootOrder`) | sets `BootNext` to the entry |
+| orange disc | the entry, once | clears `BootNext` |
+
+After a change, a Yes/No dialog offers to restart at once (No is the default). Declining, a failed restart or a cancelled restart all leave the selected next boot in place. Any ordinary restart, Windows Update's included, then follows it, and the firmware clears `BootNext` as it boots.
+
+The shortcut is the only state kept outside the firmware. A second shortcut in the user's Startup folder runs `bootnext --logon` at sign-in. Without elevation or firmware access, it compares the time of the last arm (recorded in `%LOCALAPPDATA%\bootnext\armed.txt`) with the boot time, and resets the icon when the arm came before the boot. Explorer may keep showing the old icon until it is refreshed (F5).
+
+Without `--shortcut`, bootnext under Windows writes nothing outside the firmware.
+
+
 ## Troubleshooting
 
 ### Booting into Linux just loads its bootloader (e.g. GRUB) and boots the default menu entry
@@ -243,6 +313,9 @@ go mod download
 
 # Builds the bootnext binary for the host OS and CPU architecture
 go run build.go
+
+# Runs the unit tests
+go test ./...
 ```
 
 To build binaries for all supported platforms, specify the `-release` flag:
