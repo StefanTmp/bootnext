@@ -134,9 +134,9 @@ func MarkerArmed() bool {
 	return markerArmed(string(data), time.Now().Add(-time.Duration(ticks)*time.Millisecond))
 }
 
-// Writes the two icons into dir
-func WriteIcons(dir string) error {
-	files, err := icons.Files()
+// Writes the two icons into dir, marked for the kinds of system the default and the armed boot start
+func WriteIcons(dir string, defaultKind, armedKind icons.Kind) error {
+	files, err := icons.Files(defaultKind, armedKind)
 	if err != nil {
 		return err
 	}
@@ -187,8 +187,9 @@ func WriteShortcut(lnk, executable, arguments, icon, description string) error {
 }
 
 // Creates the desktop shortcut that toggles the next boot between the pattern's entry and the
-// default, showing the given state, and the sign-in reset that runs `--logon`
-func CreateShortcuts(executable, pattern, target string, armed bool) error {
+// default, showing the given state, and the sign-in reset that runs `--logon`. The loader paths of
+// the entry and of the default pick the letters on the icons.
+func CreateShortcuts(executable, pattern, target string, armed bool, targetLoader, defaultLoader string) error {
 	lnk, err := ShortcutPath()
 	if err != nil {
 		return err
@@ -198,7 +199,7 @@ func CreateShortcuts(executable, pattern, target string, armed bool) error {
 		return err
 	}
 	dir := filepath.Dir(executable)
-	if err := WriteIcons(dir); err != nil {
+	if err := WriteIcons(dir, icons.KindOf(defaultLoader), icons.KindOf(targetLoader)); err != nil {
 		return err
 	}
 	if err := SetMarker(armed); err != nil {

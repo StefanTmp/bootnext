@@ -342,7 +342,17 @@ func installSystem(sys System, out io.Writer, state uefi.State, opts Options) er
 		if err != nil {
 			return err
 		}
-		shortcut = &install.Shortcut{Pattern: opts.Pattern, Target: entry.Description, Armed: state.Next == entry.ID}
+		shortcut = &install.Shortcut{
+			Pattern:      opts.Pattern,
+			Target:       entry.Description,
+			Armed:        state.Next == entry.ID,
+			TargetLoader: entry.Path,
+		}
+		if len(state.Order) > 0 {
+			if first, ok := state.Entry(state.Order[0]); ok {
+				shortcut.DefaultLoader = first.Path
+			}
+		}
 	}
 	if err := sys.Install(shortcut); err != nil {
 		return fmt.Errorf("failed to install: %v", err)

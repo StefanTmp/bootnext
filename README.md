@@ -258,12 +258,14 @@ The hook makes one firmware write and waits on nothing; its stop timeout is 10 s
 bootnext ubuntu --install --shortcut
 ```
 
-This adds a **Next boot** shortcut to the desktop. Double-click it and approve the UAC prompt to switch the next boot between the matching entry and the default. Its icon shows which one is set:
+This adds a **Next boot** shortcut to the desktop. Double-click it and approve the UAC prompt to switch the next boot between the matching entry and the default. The icon's shape shows which one is set:
 
-| Icon | Next boot | Double-click |
+| Icon shape | Next boot | Double-click |
 |---|---|---|
-| grey tile with three lines | default (`BootOrder`) | sets `BootNext` to the entry |
-| green disc with an arrow | the entry, once | clears `BootNext` |
+| rounded tile | default (`BootOrder`) | sets `BootNext` to the entry |
+| disc | the entry, once | clears `BootNext` |
+
+The letter and colour show what that boot starts, judged from the entry's EFI loader: **W** on blue for Windows Boot Manager, and **L** on orange for a Linux loader (shim, GRUB, systemd-boot or a unified kernel image). Any other entry, such as a USB device, gets three lines on a grey tile or an arrow on a green disc. On a machine where Windows is the default, the shortcut normally shows a blue **W** tile and, once armed for Ubuntu, an orange **L** disc. The letters are chosen when the shortcut is created, so run `--install --shortcut` again after changing the default OS in the firmware.
 
 After a change, a Yes/No dialog offers to restart at once (No is the default). Declining, a failed restart or a cancelled restart all leave the selected next boot in place. Any ordinary restart, Windows Update's included, then follows it, and the firmware clears `BootNext` as it boots.
 

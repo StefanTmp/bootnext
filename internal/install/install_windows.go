@@ -159,7 +159,8 @@ func Install(shortcut *Shortcut) error {
 	if shortcut == nil {
 		return nil
 	}
-	if err := desktop.CreateShortcuts(executable, shortcut.Pattern, shortcut.Target, shortcut.Armed); err != nil {
+	if err := desktop.CreateShortcuts(executable, shortcut.Pattern, shortcut.Target, shortcut.Armed,
+		shortcut.TargetLoader, shortcut.DefaultLoader); err != nil {
 		return err
 	}
 	state := "the default"

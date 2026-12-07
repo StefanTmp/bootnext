@@ -612,8 +612,20 @@ func TestInstall(t *testing.T) {
 	if _, err := run(t, f, Options{Install: true, Shortcut: true, Pattern: "ubuntu"}); err != nil {
 		t.Fatal(err)
 	}
-	if s := f.installed[0]; s == nil || s.Pattern != "ubuntu" || s.Target != "Ubuntu" || !s.Armed {
+	if s := f.installed[0]; s == nil || s.Pattern != "ubuntu" || s.Target != "Ubuntu" || !s.Armed ||
+		s.TargetLoader != `\EFI\ubuntu\shimx64.efi` || s.DefaultLoader != `\EFI\Microsoft\Boot\bootmgfw.efi` {
 		t.Errorf("shortcut %+v", f.installed[0])
+	}
+
+	// Without BootOrder, or with a BootOrder entry that is not listed, the default's loader is unknown
+	for _, order := range [][]string{nil, {"FFFF"}} {
+		f = newFake()
+		f.goos = "windows"
+		f.state.Order = order
+		run(t, f, Options{Install: true, Shortcut: true, Pattern: "ubuntu"})
+		if s := f.installed[0]; s.DefaultLoader != "" || s.Armed {
+			t.Errorf("order %v: shortcut %+v", order, s)
+		}
 	}
 
 	f = newFake()

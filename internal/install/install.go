@@ -18,6 +18,10 @@ type Shortcut struct {
 
 	// Whether the next boot is armed for that entry now
 	Armed bool
+
+	// The EFI loader paths of that entry and of the BootOrder default, which pick the icons' letters
+	TargetLoader  string
+	DefaultLoader string
 }
 
 // Seams for tests: the file system root, the command runner and the running executable
