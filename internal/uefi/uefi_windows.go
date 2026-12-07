@@ -37,12 +37,6 @@ func ReadState() (State, error) {
 	return parseBcdedit(output), nil
 }
 
-// Lists the UEFI boot entries for the host machine
-func ListBootEntries() ([]BootEntry, error) {
-	state, err := ReadState()
-	return state.Entries, err
-}
-
 // Sets the value of the BootNext UEFI NVRAM variable
 func SetBootNext(entry BootEntry) error {
 	_, err := process.CaptureOutput([]string{"bcdedit", "/set", "{fwbootmgr}", "bootsequence", entry.ID})
