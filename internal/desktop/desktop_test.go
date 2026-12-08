@@ -121,3 +121,14 @@ func TestWithDefaultLoader(t *testing.T) {
 		t.Error("an unknown default must give the neutral icon")
 	}
 }
+
+func TestShortcutNamesNameTheTool(t *testing.T) {
+	for _, name := range []string{ShortcutName, LogonName} {
+		if !strings.HasPrefix(name, "bootnext ") || !strings.HasSuffix(name, ".lnk") {
+			t.Errorf("%q should start with \"bootnext \" and end with .lnk", name)
+		}
+	}
+	if ShortcutName == "Next boot.lnk" {
+		t.Error("the shortcut must not use the generic name Next boot.lnk")
+	}
+}

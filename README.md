@@ -34,7 +34,7 @@ bootnext USB
     - [Toggling the next boot](#toggling-the-next-boot)
     - [Installing system-wide with `--install`](#installing-system-wide-with---install)
     - [Linux: setting `BootNext` only once a restart goes through](#linux-setting-bootnext-only-once-a-restart-goes-through)
-    - [Windows: the optional Next boot desktop shortcut](#windows-the-optional-next-boot-desktop-shortcut)
+    - [Windows: the optional desktop shortcut](#windows-the-optional-desktop-shortcut)
 - [Troubleshooting](#troubleshooting)
     - [Booting into Linux just loads its bootloader (e.g. GRUB) and boots the default menu entry](#booting-into-linux-just-loads-its-bootloader-eg-grub-and-boots-the-default-menu-entry)
     - [Determining whether an operating system is running under UEFI mode or legacy BIOS mode](#determining-whether-an-operating-system-is-running-under-uefi-mode-or-legacy-bios-mode)
@@ -251,14 +251,14 @@ Without the shutdown hook, `bootnext <pattern>` sets `BootNext` and then reboots
 
 The hook makes one firmware write and waits on nothing; its stop timeout is 10 seconds, so it cannot hold up a shutdown. Its log is `journalctl -u bootnext-hook`. `--no-reboot` and `--toggle` still set `BootNext` at once, since there is no restart to wait for. `--force` reboots even if applications hold inhibitor locks.
 
-### Windows: the optional Next boot desktop shortcut
+### Windows: the optional desktop shortcut
 
 ```powershell
 # From an elevated prompt: installs bootnext and adds the shortcut that toggles Ubuntu
 bootnext ubuntu --install --shortcut
 ```
 
-This adds a **Next boot** shortcut to the desktop. Double-click it and approve the UAC prompt to switch the next boot between the matching entry and the default. The icon's shape shows which one is set:
+This adds a **bootnext next boot** shortcut to the desktop. Double-click it and approve the UAC prompt to switch the next boot between the matching entry and the default. The icon's shape shows which one is set:
 
 | Icon shape | Next boot | Double-click |
 |---|---|---|

@@ -1,4 +1,4 @@
-// Package icons draws the icons of the Windows "Next boot" desktop shortcut. The shape shows the
+// Package icons draws the icons of the Windows "bootnext next boot" desktop shortcut. The shape shows the
 // state, and the mark and colour show which kind of system that boot starts:
 //
 //	default-<kind>.ico  rounded tile   the next boot follows BootOrder

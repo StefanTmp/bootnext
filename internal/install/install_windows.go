@@ -135,7 +135,7 @@ func removeIfPresent(path string) error {
 }
 
 // Installs the executable into Program Files and puts it on the system PATH; with a shortcut,
-// also the "Next boot" desktop shortcut and its sign-in reset
+// also the "bootnext next boot" desktop shortcut and its sign-in reset
 func Install(shortcut *Shortcut) error {
 	executable := Executable()
 	copied, err := copySelf(executable)
@@ -167,7 +167,7 @@ func Install(shortcut *Shortcut) error {
 	if shortcut.Armed {
 		state = shortcut.Target + ", once"
 	}
-	say("Created the Next boot desktop shortcut for \"%s\" (next boot: %s) and its sign-in reset", shortcut.Pattern, state)
+	say("Created the bootnext next boot desktop shortcut for \"%s\" (next boot: %s) and its sign-in reset", shortcut.Pattern, state)
 	return nil
 }
 

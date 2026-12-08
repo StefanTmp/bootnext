@@ -39,7 +39,7 @@ func main() {
 			"                     Switches the next boot between Ubuntu (once) and the default, without rebooting",
 			"  bootnext --install Installs bootnext system-wide; under Linux also the shutdown hook",
 			"  bootnext ubuntu --install --shortcut",
-			"                     Under Windows, also adds the Next boot desktop shortcut that toggles Ubuntu",
+			"                     Under Windows, also adds the bootnext next boot desktop shortcut that toggles Ubuntu",
 		}, "\n"),
 	}
 
@@ -63,7 +63,7 @@ func main() {
 	force := command.Flags().Bool("force", false, "Reboot even if applications would delay or block it")
 	installFlag := command.Flags().Bool("install", false, "Install bootnext system-wide (under Linux also the shutdown hook that sets BootNext only once a restart goes through)")
 	uninstall := command.Flags().Bool("uninstall", false, "Remove the system-wide installation and clear the BootNext variable")
-	shortcut := command.Flags().Bool("shortcut", false, "With --install and a pattern, under Windows: also create the Next boot desktop shortcut that toggles that entry")
+	shortcut := command.Flags().Bool("shortcut", false, "With --install and a pattern, under Windows: also create the bootnext next boot desktop shortcut that toggles that entry")
 	gui := command.Flags().Bool("gui", false, "Report through dialogs and offer a restart after --toggle (used by the Windows desktop shortcut)")
 	hook := command.Flags().Bool("hook", false, "Apply a pending boot request (run by the Linux shutdown hook)")
 	logon := command.Flags().Bool("logon", false, "Reset the Windows desktop shortcut after a restart (run at sign-in)")

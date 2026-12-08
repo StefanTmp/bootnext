@@ -229,7 +229,7 @@ func CreateShortcuts(executable, pattern, target string, armed bool, targetLoade
 	if err := WriteShortcut(lnk, executable, toggleArguments(pattern), iconFor(dir, armed, kinds), toggleDescription(target)); err != nil {
 		return err
 	}
-	return WriteShortcut(logon, executable, "--logon", iconFor(dir, false, kinds), "Resets the Next boot desktop shortcut after a restart (bootnext)")
+	return WriteShortcut(logon, executable, "--logon", iconFor(dir, false, kinds), "Resets the bootnext next boot desktop shortcut after a restart (bootnext)")
 }
 
 // Points the desktop shortcut's icon at the given state; does nothing when there is no shortcut

@@ -1,4 +1,4 @@
-// Package desktop holds the Windows desktop side of bootnext: the "Next boot" shortcut whose icon
+// Package desktop holds the Windows desktop side of bootnext: the "bootnext next boot" shortcut whose icon
 // shows whether the next boot is armed, the marker that lets a sign-in reset that icon, and dialogs.
 //
 // The shortcut is the only state outside firmware. The firmware deletes BootNext at the next boot,
@@ -19,9 +19,10 @@ import (
 	"github.com/tensorworks/bootnext/internal/icons"
 )
 
-// The names of the desktop shortcut and of the sign-in reset in the Startup folder
+// The names of the desktop shortcut and of the sign-in reset in the Startup folder. Both start with
+// "bootnext" so they cannot take the place of another tool's shortcut of the same purpose.
 const (
-	ShortcutName = "Next boot.lnk"
+	ShortcutName = "bootnext next boot.lnk"
 	LogonName    = "bootnext logon reset.lnk"
 )
 
